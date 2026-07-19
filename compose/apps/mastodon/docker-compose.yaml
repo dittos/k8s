@@ -1,0 +1,90 @@
+services:
+  mastodon-redis:
+    restart: unless-stopped
+    image: redis:7-alpine
+    networks:
+      - internal_network
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+    volumes:
+      - redis:/data
+
+  mastodon-web:
+    image: ghcr.io/mastodon/mastodon:v4.5.13
+    restart: unless-stopped
+    env_file: ./config/mastodon.env
+    environment:
+      WEB_CONCURRENCY: 0
+      MIN_THREADS: 5
+      MAX_THREADS: 5
+    command: bundle exec puma -C config/puma-custom.rb
+    networks:
+      - shared_default
+      - internal_network
+    # healthcheck:
+    #   # prettier-ignore
+    #   test: ['CMD-SHELL',"curl -s --noproxy localhost localhost:3000/health | grep -q 'OK' || exit 1"]
+    # ports:
+    #   - '127.0.0.1:3000:3000'
+    depends_on:
+      - mastodon-redis
+      # - es
+    volumes:
+      - mastodon_system:/mastodon/public/system
+      - ./config/puma-custom.rb:/mastodon/config/puma-custom.rb:ro
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.mastodon-web.rule=Host(`pub.sapzil.org`) || (Host(`sapzil.org`) && Path(`/.well-known/webfinger`))"
+      - "traefik.http.routers.mastodon-web.tls=true"
+      - "traefik.http.routers.mastodon-web.tls.certresolver=le"
+    cpus: 0.2
+
+  mastodon-streaming:
+    image: ghcr.io/mastodon/mastodon-streaming:v4.5.13
+    restart: unless-stopped
+    env_file: ./config/mastodon.env
+    command: node ./streaming/index.js
+    networks:
+      - shared_default
+      - internal_network
+    # healthcheck:
+    #   # prettier-ignore
+    #   test: ['CMD-SHELL', "curl -s --noproxy localhost localhost:4000/api/v1/streaming/health | grep -q 'OK' || exit 1"]
+    # ports:
+    #   - '127.0.0.1:4000:4000'
+    depends_on:
+      - mastodon-redis
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.mastodon-streaming.rule=Host(`pub.sapzil.org`) && PathPrefix(`/api/v1/streaming`)"
+      - "traefik.http.routers.mastodon-streaming.tls=true"
+      - "traefik.http.routers.mastodon-streaming.tls.certresolver=le"
+    cpus: 0.1
+
+  # mastodon-sidekiq:
+  #   # You can uncomment the following line if you want to not use the prebuilt image, for example if you have local code changes
+  #   # build: .
+  #   image: ghcr.io/mastodon/mastodon:v4.5.13
+  #   restart: unless-stopped
+  #   env_file: ./config/mastodon.env
+  #   command: bundle exec sidekiq -c 2
+  #   depends_on:
+  #     - mastodon-redis
+  #   networks:
+  #     - shared_default
+  #     - internal_network
+  #   volumes:
+  #     - mastodon_system:/mastodon/public/system
+  #   # healthcheck:
+  #   #   test: ['CMD-SHELL', "ps aux | grep '[s]idekiq\ 8' || false"]
+  #   cpus: 0.1
+
+networks:
+  shared_default:
+    external: true
+  internal_network:
+    internal: true
+
+volumes:
+  redis:
+  mastodon_system:
