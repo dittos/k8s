@@ -1,0 +1,21 @@
+http:
+  routers:
+    redirect:
+      rule: "Host(`dittos.pe.kr`) || Host(`www.dittos.pe.kr`) || (Host(`sapzil.org`) && !PathPrefix(`/.well-known/webfinger`)) || Host(`www.sapzil.org`)"
+      middlewares:
+        - redirect-to-blog
+      service: noop
+      tls:
+        certResolver: le
+
+  middlewares:
+    redirect-to-blog:
+      redirectRegex:
+        regex: ".*"
+        replacement: "https://blog.sapzil.org/"
+
+  services:
+    noop:
+      loadBalancer:
+        servers:
+          - url: "http://127.0.0.1"
