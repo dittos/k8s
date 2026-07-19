@@ -1,0 +1,58 @@
+services:
+  tt-rss:
+    image: ghcr.io/tt-rss/tt-rss:latest
+    pull_policy: always
+    env_file:
+      - ./config/ttrss.env
+    volumes:
+      - tt-rss-data:/data
+      - app:/var/www/html
+    group_add:
+      - "5000"
+    restart: unless-stopped
+    networks:
+      - shared_default
+
+  tt-rss-updater:
+    image: ghcr.io/tt-rss/tt-rss:latest
+    pull_policy: always
+    command: ['/opt/tt-rss/updater.sh']
+    env_file:
+      - ./config/ttrss.env
+    environment:
+      - TTRSS_DAEMON_SLEEP_INTERVAL=600
+    volumes:
+      - tt-rss-data:/data
+      - app:/var/www/html
+    group_add:
+      - "5000"
+    restart: unless-stopped
+    networks:
+      - shared_default
+
+  tt-rss-frontend:
+    image: ghcr.io/tt-rss/tt-rss-web-nginx:latest
+    pull_policy: always
+    environment:
+      - APP_UPSTREAM=tt-rss
+      - RESOLVER=127.0.0.11
+    volumes:
+      - app:/var/www/html
+    restart: unless-stopped
+    depends_on:
+      - tt-rss
+    networks:
+      - shared_default
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.tt-rss-frontend.rule=Host(`reader.dittos.pe.kr`)"
+      - "traefik.http.routers.tt-rss-frontend.tls=true"
+      - "traefik.http.routers.tt-rss-frontend.tls.certresolver=le"
+
+networks:
+  shared_default:
+    external: true
+
+volumes:
+  tt-rss-data:
+  app:
