@@ -22,8 +22,8 @@ services:
       - "--entryPoints.websecure.address=:443"
       - "--certificatesresolvers.le.acme.email=dittos@gmail.com"
       - "--certificatesresolvers.le.acme.storage=/cert/acme.json"
-      # - "--certificatesresolvers.le.acme.httpchallenge.entrypoint=web"
-      - "--certificatesresolvers.le.acme.dnschallenge.provider=route53"
+      - "--certificatesresolvers.le.acme.httpchallenge.entrypoint=web"
+      # - "--certificatesresolvers.le.acme.dnschallenge.provider=route53"
     env_file:
       - ./config/traefik.env
     ports:
