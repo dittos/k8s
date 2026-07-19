@@ -1,0 +1,54 @@
+services:
+  backend:
+    image: ghcr.io/dittos/animeta-backend-ts
+    pull_policy: always
+    expose:
+      - 8081
+      - 8082
+    environment:
+      NODE_ENV: production
+      SENTRY_DSN: "https://deb70af1222e49a98b699584f9819f79@o120476.ingest.sentry.io/6187990"
+      GOOGLE_APPLICATION_CREDENTIALS: "/app/secrets/google-credentials.json"
+      ANIMETA_MEDIA_STORAGE_URL: "gs://animeta-static/media/"
+      ANIMETA_MEDIA_PUBLIC_BASE_URL: "/_static/media/"
+      ANIMETA_BACKUP_STORAGE_URL: "gs://animeta-user-backup/"
+    env_file:
+      - ./config/backend-ts-secrets.env
+    mem_limit: 512m
+    healthcheck:
+      test: curl -f http://localhost:8082/health
+      start_period: 10s
+    volumes:
+      - ./config/backend-ts-ormconfig.json:/app/backend-ts/ormconfig.json:ro
+      # for pnpm based build
+      - ./config/backend-ts-ormconfig.json:/app/ormconfig.json:ro
+      - ./config/google-credentials.json:/app/secrets/google-credentials.json:ro
+    networks:
+      - shared_default
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  cron:
+    extends: backend
+    entrypoint: >
+      /bin/sh -c "
+      while true; do
+        node dist/commands/indexer.js;
+        echo 'Waiting 1 hour...';
+        sleep 1h;
+      done
+      "
+    healthcheck: !reset {}
+
+  migrate:
+    extends: backend
+    entrypoint: node_modules/.bin/typeorm migration:run
+    healthcheck: !reset {}
+    depends_on: !reset {}
+    restart: no
+
+networks:
+  shared_default:
+    external: true

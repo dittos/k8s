@@ -1,0 +1,32 @@
+services:
+  animeta-gateway:
+    image: nginx:1.27-alpine
+    expose:
+      - 80
+    mem_limit: 256m
+    cpus: 0.5
+    healthcheck:
+      test: curl -f http://localhost/healthz
+      start_period: 5s
+    volumes:
+      - ./config/nginx.conf:/etc/nginx/nginx.conf:ro
+      - cache:/var/cache/nginx
+    networks:
+      - shared_default
+    restart: unless-stopped
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.animeta.rule=Host(`animeta.net`) || Host(`www.animeta.net`) || Host(`animeta.docker.localhost`)"
+      - "traefik.http.routers.animeta.middlewares=add-frontend-prefix"
+      - "traefik.http.middlewares.add-frontend-prefix.addPrefix.prefix=/frontend"
+      - "traefik.http.routers.animeta.tls=true"
+      - "traefik.http.routers.animeta.tls.certresolver=le"
+      - "traefik.http.routers.animeta.tls.domains[0].main=animeta.net"
+      - "traefik.http.routers.animeta.tls.domains[0].sans=www.animeta.net"
+
+networks:
+  shared_default:
+    external: true
+
+volumes:
+  cache:

@@ -1,0 +1,40 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      # when changing the image version, PGDATA must be changed AFTER pg_upgrade
+      PGDATA: /var/lib/postgresql/17/docker
+    env_file:
+      - ./config/postgres.env
+    cpus: 1
+    volumes:
+      - db-data:/var/lib/postgresql
+    restart: unless-stopped
+  
+  traefik:
+    image: traefik:v3.7
+    command:
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--providers.docker.network=shared_default"
+      - "--entryPoints.web.address=:80"
+      - "--entryPoints.websecure.address=:443"
+      - "--certificatesresolvers.le.acme.email=dittos@gmail.com"
+      - "--certificatesresolvers.le.acme.storage=/cert/acme.json"
+      # - "--certificatesresolvers.le.acme.httpchallenge.entrypoint=web"
+      - "--certificatesresolvers.le.acme.dnschallenge.provider=route53"
+    env_file:
+      - ./config/traefik.env
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock:ro"
+      - cert:/cert
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  db-data:
+  cert:
