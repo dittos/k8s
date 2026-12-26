@@ -17,6 +17,7 @@ APPS_DIR = ROOT / "apps"
 VERSIONS_DIR = ROOT / "versions"
 STATE_PATH = ROOT / "state.json"
 LOCK_PATH = ROOT / "state.json.lock"
+LOCK_TIMEOUT = 300
 GATEWAY_TEMPLATE = APPS_DIR / "animeta-gateway" / "config" / "nginx.conf.template"
 GATEWAY_CONFIG = APPS_DIR / "animeta-gateway" / "config" / "nginx.conf"
 GATEWAY_CONTAINER = "animeta-gateway-animeta-gateway-1"
@@ -49,13 +50,24 @@ def run(args, *, cwd=ROOT, check=True, capture=False):
 
 
 @contextlib.contextmanager
-def state_lock():
+def state_lock(timeout=LOCK_TIMEOUT):
     LOCK_PATH.parent.mkdir(parents=True, exist_ok=True)
     with LOCK_PATH.open("w") as lock_file:
-        try:
-            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as exc:
-            raise UpgradeError("another rollout is already running") from exc
+        deadline = time.monotonic() + timeout
+        waiting = False
+        while True:
+            try:
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError as exc:
+                if not waiting:
+                    log("waiting for another rollout to finish...")
+                    waiting = True
+                if time.monotonic() >= deadline:
+                    raise UpgradeError(
+                        f"timed out after {timeout}s waiting for another rollout to finish"
+                    ) from exc
+                time.sleep(0.5)
         try:
             yield
         finally:
