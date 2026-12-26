@@ -10,7 +10,7 @@ services:
       - redis:/data
 
   mastodon-web:
-    image: ghcr.io/mastodon/mastodon:v4.5.18
+    image: ghcr.io/mastodon/mastodon:v4.5
     restart: unless-stopped
     env_file: ./config/mastodon.env
     environment:
@@ -37,10 +37,10 @@ services:
       - "traefik.http.routers.mastodon-web.rule=Host(`pub.sapzil.org`) || (Host(`sapzil.org`) && Path(`/.well-known/webfinger`))"
       - "traefik.http.routers.mastodon-web.tls=true"
       - "traefik.http.routers.mastodon-web.tls.certresolver=le"
-    cpus: 0.2
+    cpus: 0.3
 
   mastodon-streaming:
-    image: ghcr.io/mastodon/mastodon-streaming:v4.5.18
+    image: ghcr.io/mastodon/mastodon-streaming:v4.5
     restart: unless-stopped
     env_file: ./config/mastodon.env
     command: node ./streaming/index.js
@@ -64,7 +64,7 @@ services:
   # mastodon-sidekiq:
   #   # You can uncomment the following line if you want to not use the prebuilt image, for example if you have local code changes
   #   # build: .
-  #   image: ghcr.io/mastodon/mastodon:v4.5.18
+  #   image: ghcr.io/mastodon/mastodon:v4.5
   #   restart: unless-stopped
   #   env_file: ./config/mastodon.env
   #   command: bundle exec sidekiq -c 2
