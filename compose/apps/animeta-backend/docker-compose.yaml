@@ -44,7 +44,7 @@ services:
 
   migrate:
     extends: backend
-    entrypoint: node_modules/.bin/typeorm migration:run
+    entrypoint: node dist/db/migrate.js
     healthcheck: !reset {}
     depends_on: !reset {}
     restart: no
